@@ -7,10 +7,11 @@ import androidx.navigation.NavHostController
 
 import com.example.smartshop.ui.screens.LoginScreen
 import com.example.smartshop.ui.screens.HomeScreen
+import com.example.smartshop.ui.viewmodel.ProductViewModel
 
 
 @Composable
-fun AppNavGraph(navController: NavHostController) {
+fun AppNavGraph(navController: NavHostController, productViewModel: ProductViewModel) {
     NavHost(
         navController = navController,
         startDestination = Routes.Login.route
