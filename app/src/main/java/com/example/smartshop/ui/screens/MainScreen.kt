@@ -17,15 +17,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.smartshop.navigation.BottomNavItem
+import com.example.smartshop.ui.viewmodel.ProductViewModel
 
 @Composable
-fun MainScreen(mainNavController: NavController) {
+fun MainScreen(mainNavController: NavController, productViewModel: ProductViewModel) {
     val navController = rememberNavController()
     Scaffold(
         bottomBar = { BottomNavigationBar(navController = navController) }
     ) {
         Box(modifier = Modifier.padding(it)) {
-            BottomNavGraph(mainNavController = mainNavController, navController = navController)
+            BottomNavGraph(mainNavController = mainNavController, navController = navController, productViewModel = productViewModel)
         }
     }
 }
@@ -59,10 +60,14 @@ fun BottomNavigationBar(navController: NavHostController) {
 }
 
 @Composable
-fun BottomNavGraph(mainNavController: NavController, navController: NavHostController) {
+fun BottomNavGraph(
+    mainNavController: NavController, 
+    navController: NavHostController, 
+    productViewModel: ProductViewModel
+) {
     NavHost(navController = navController, startDestination = BottomNavItem.Home.route) {
         composable(BottomNavItem.Home.route) {
-            HomeScreen(navController = mainNavController)
+            HomeScreen(navController = mainNavController, productViewModel = productViewModel)
         }
         composable(BottomNavItem.Stats.route) {
             StatisticsScreen()

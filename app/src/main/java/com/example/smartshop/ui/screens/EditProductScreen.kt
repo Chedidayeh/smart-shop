@@ -8,7 +8,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.smartshop.data.Product
 import com.example.smartshop.ui.viewmodel.ProductViewModel
@@ -18,7 +17,7 @@ import com.example.smartshop.ui.viewmodel.ProductViewModel
 fun EditProductScreen(
     navController: NavController,
     productId: Int,
-    viewModel: ProductViewModel = hiltViewModel()
+    viewModel: ProductViewModel
 ) {
     val product = viewModel.products.collectAsState().value.find { it.id == productId }
     var showDeleteDialog by remember { mutableStateOf(false) }

@@ -15,7 +15,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.smartshop.data.Product
 import com.example.smartshop.navigation.Routes
@@ -25,7 +24,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(navController: NavController, productViewModel: ProductViewModel = hiltViewModel()) {
+fun HomeScreen(navController: NavController, productViewModel: ProductViewModel) {
     val products by productViewModel.products.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
     var productToDelete by remember { mutableStateOf<Product?>(null) }
@@ -130,7 +129,9 @@ fun StatCard(label: String, value: String, modifier: Modifier = Modifier, isWarn
 fun ProductListItem(product: Product, onEdit: () -> Unit, onDelete: () -> Unit) {
     var showMenu by remember { mutableStateOf(false) }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit)
+    ) {
         Row(
             modifier = Modifier.padding(start = 16.dp),
             verticalAlignment = Alignment.CenterVertically

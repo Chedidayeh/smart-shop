@@ -2,15 +2,18 @@ package com.example.smartshop.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import com.example.smartshop.ui.screens.AddProductScreen
 import com.example.smartshop.ui.screens.EditProductScreen
 import com.example.smartshop.ui.screens.LoginScreen
 import com.example.smartshop.ui.screens.MainScreen
+import com.example.smartshop.ui.viewmodel.ProductViewModel
 
 @Composable
-fun AppNavGraph(navController: NavHostController) {
+fun AppNavGraph(navController: NavHostController, productViewModel: ProductViewModel) {
     NavHost(
         navController = navController,
         startDestination = Routes.Login.route
@@ -19,14 +22,17 @@ fun AppNavGraph(navController: NavHostController) {
             LoginScreen(navController)
         }
         composable(Routes.Main.route) {
-            MainScreen(mainNavController = navController)
+            MainScreen(mainNavController = navController, productViewModel = productViewModel)
         }
         composable(Routes.AddProduct.route) {
-            AddProductScreen(navController)
+            AddProductScreen(navController, productViewModel)
         }
-        composable(Routes.EditProduct.route) { backStack ->
-            val id = backStack.arguments?.getString("id")!!.toInt()
-            EditProductScreen(navController, id)
+        composable(
+            route = Routes.EditProduct.route,
+            arguments = listOf(navArgument("id") { type = NavType.IntType })
+        ) { backStackEntry ->
+            val id = backStackEntry.arguments?.getInt("id") ?: 0
+            EditProductScreen(navController, id, productViewModel)
         }
     }
 }
