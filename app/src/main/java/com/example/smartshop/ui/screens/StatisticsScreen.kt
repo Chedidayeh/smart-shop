@@ -3,8 +3,7 @@ package com.example.smartshop.ui.screens
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -13,32 +12,36 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.smartshop.data.Product
-import com.example.smartshop.ui.theme.* 
 import com.example.smartshop.ui.viewmodel.ProductViewModel
 import java.io.File
 import java.io.FileWriter
 import java.text.NumberFormat
-import java.util.Locale
+import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatisticsScreen(viewModel: ProductViewModel = hiltViewModel()) {
+fun StatisticsScreen(
+    viewModel: ProductViewModel = hiltViewModel()
+) {
     val totalProducts by viewModel.totalProducts.collectAsState(initial = 0)
     val totalStockValue by viewModel.totalStockValue.collectAsState(initial = 0.0)
     val products by viewModel.products.collectAsState(initial = emptyList())
@@ -46,9 +49,14 @@ fun StatisticsScreen(viewModel: ProductViewModel = hiltViewModel()) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Statistics") },
-                colors = TopAppBarDefaults.topAppBarColors(
+            CenterAlignedTopAppBar(
+                title = {
+                    Text(
+                        "Inventory Analytics",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 )
             )
@@ -58,24 +66,33 @@ fun StatisticsScreen(viewModel: ProductViewModel = hiltViewModel()) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+                .verticalScroll(rememberScrollState())
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.background,
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                        )
+                    )
+                )
         ) {
-            // Stats Cards
+            // Stats Summary Cards
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 StatCard(
                     label = "Total Products",
                     value = totalProducts.toString(),
+                    icon = Icons.Default.Inventory,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 StatCard(
                     label = "Stock Value",
                     value = formatCurrency(totalStockValue),
+                    icon = Icons.Default.AttachMoney,
+                    color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -86,208 +103,560 @@ fun StatisticsScreen(viewModel: ProductViewModel = hiltViewModel()) {
                 value = totalStockValue
             )
 
-            // Pie Chart for Product Value Distribution
+            // Pie Chart
             if (products.isNotEmpty()) {
-                ProductValuePieChart(products = products)
+                ProductValuePieChart(products)
+            }
+
+            // Top Products List
+            if (products.isNotEmpty()) {
+                TopProductsCard(products)
             }
 
             // Export Button
-            Button(
-                onClick = { exportToCSV(context, products) },
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 12.dp)
+            Box(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp)
             ) {
-                Icon(
-                    Icons.Filled.Archive,
-                    contentDescription = "Export Icon",
-                    modifier = Modifier.size(ButtonDefaults.IconSize)
-                )
-                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                Text("Export to CSV")
+                Button(
+                    onClick = { exportToCSV(context, products) },
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.tertiary
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp)
+                ) {
+                    Icon(Icons.Default.Download, null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "Export Inventory CSV",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-fun ProductValuePieChart(products: List<Product>) {
-    val topN = 5
-    val sortedProducts = products.sortedByDescending { it.price * it.quantity }
-    val topProducts = sortedProducts.take(topN)
-    val otherProductsValue = sortedProducts.drop(topN).sumOf { it.price * it.quantity }
-    val totalValue = products.sumOf { it.price * it.quantity }
-
-    val chartData = topProducts.map { it.name to (it.price * it.quantity) } + if (otherProductsValue > 0) listOf("Other" to otherProductsValue) else emptyList()
-    val percentages = chartData.map { (_, value) -> (value / totalValue).toFloat() }
-    val colors = listOf(
-        MaterialTheme.colorScheme.primary,
-        MaterialTheme.colorScheme.secondary,
-        MaterialTheme.colorScheme.tertiary,
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha=0.6f),
-        MaterialTheme.colorScheme.secondaryContainer.copy(alpha=0.8f),
-        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha=0.7f)
-    )
-
-    Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(4.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("Inventory Value Distribution", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(20.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PieChart(percentages = percentages, colors = colors, modifier = Modifier.size(150.dp))
-                Spacer(Modifier.width(24.dp))
-                ChartLegend(chartData = chartData, colors = colors)
-            }
-        }
-    }
-}
-
-
-@Composable
-fun PieChart(percentages: List<Float>, colors: List<Color>, modifier: Modifier = Modifier) {
-    var animationPlayed by remember { mutableStateOf(false) }
-    val animateSweep by animateFloatAsState(
-        targetValue = if (animationPlayed) 360f else 0f,
-        animationSpec = tween(durationMillis = 1000),
-        label = "pieChartAnimation"
-    )
-
-    LaunchedEffect(Unit) { animationPlayed = true }
-
-    Canvas(modifier = modifier) {
-        var startAngle = -90f
-        percentages.forEachIndexed { index, percentage ->
-            val sweep = percentage * animateSweep
-            drawArc(
-                color = colors[index],
-                startAngle = startAngle,
-                sweepAngle = sweep,
-                useCenter = false,
-                style = Stroke(width = 60f, cap = StrokeCap.Butt)
-            )
-            startAngle += sweep
-        }
-    }
-}
-
-@Composable
-fun ChartLegend(chartData: List<Pair<String, Double>>, colors: List<Color>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        chartData.forEachIndexed { index, data ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(colors[index]))
-                Spacer(Modifier.width(8.dp))
-                Text(data.first, fontSize = 14.sp)
-            }
-        }
-    }
-}
-
-@Composable
-fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, elevation = CardDefaults.cardElevation(4.dp)) {
+private fun StatCard(
+    label: String,
+    value: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(20.dp),
+                spotColor = color.copy(alpha = 0.3f)
+            ),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-@Composable
-fun OverviewBarChart(total: Int, value: Double) {
-    val maxValue = maxOf(total.toFloat(), value.toFloat(), 1f)
-    var startAnimation by remember { mutableStateOf(false) }
-    val productHeight by animateFloatAsState(
-        targetValue = if (startAnimation) (total / maxValue) else 0f,
-        animationSpec = tween(1000),
-        label = "productHeight"
-    )
-    val valueHeight by animateFloatAsState(
-        targetValue = if (startAnimation) (value.toFloat() / maxValue) else 0f,
-        animationSpec = tween(1000),
-        label = "valueHeight"
-    )
-
-    LaunchedEffect(Unit) { startAnimation = true }
-
-    Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(4.dp)) {
-        Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Inventory Overview", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(20.dp))
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(color.copy(alpha = 0.1f))
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                value,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun OverviewBarChart(total: Int, value: Double) {
+    val maxValue = maxOf(total.toFloat(), value.toFloat(), 1f)
+    var animate by remember { mutableStateOf(false) }
+
+    val totalHeight by animateFloatAsState(
+        targetValue = if (animate) total / maxValue else 0f,
+        animationSpec = tween(1000, easing = FastOutSlowInEasing),
+        label = "totalAnim"
+    )
+    val valueHeight by animateFloatAsState(
+        targetValue = if (animate) value.toFloat() / maxValue else 0f,
+        animationSpec = tween(1000, easing = FastOutSlowInEasing),
+        label = "valueAnim"
+    )
+
+    LaunchedEffect(Unit) { animate = true }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(20.dp)
+            ),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp)
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(200.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.BarChart,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Inventory Overview",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.Bottom
             ) {
-                Bar(productHeight, MaterialTheme.colorScheme.primary, "Products", total.toString())
-                Bar(valueHeight, MaterialTheme.colorScheme.secondary, "Value", formatCurrency(value))
+                Bar(
+                    heightFraction = totalHeight,
+                    color = MaterialTheme.colorScheme.primary,
+                    label = "Products",
+                    value = total.toString(),
+                    icon = Icons.Default.Inventory
+                )
+                Bar(
+                    heightFraction = valueHeight,
+                    color = MaterialTheme.colorScheme.secondary,
+                    label = "Value",
+                    value = formatCurrency(value),
+                    icon = Icons.Default.AttachMoney
+                )
             }
         }
     }
 }
 
 @Composable
-fun RowScope.Bar(heightFraction: Float, color: Color, label: String, value: String) {
-    val barWidth = 60.dp
+private fun RowScope.Bar(
+    heightFraction: Float,
+    color: Color,
+    label: String,
+    value: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Bottom,
         modifier = Modifier.height(200.dp)
     ) {
-        Text(value, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
+        // Value display
         Box(
             modifier = Modifier
-                .width(barWidth)
+                .width(80.dp)
+                .height(32.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(color.copy(alpha = 0.1f))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                value,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = color
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+
+        // Animated bar
+        Box(
+            modifier = Modifier
+                .width(60.dp)
                 .fillMaxHeight(heightFraction)
-                .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                .background(color)
+                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            color,
+                            color.copy(alpha = 0.7f)
+                        )
+                    )
+                )
         )
-        Spacer(Modifier.height(4.dp))
-        Text(label, fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+
+        // Icon and label
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProductValuePieChart(products: List<Product>) {
+    val totalValue = products.sumOf { it.price * it.quantity }
+    val sorted = products.sortedByDescending { it.price * it.quantity }
+    val top = sorted.take(5)
+    val other = sorted.drop(5).sumOf { it.price * it.quantity }
+
+    val data =
+        top.map { it.name to (it.price * it.quantity) } +
+                if (other > 0) listOf("Other" to other) else emptyList()
+
+    val percentages = data.map { (_, v) -> (v / totalValue).toFloat() }
+
+    // Generate vibrant colors for different products
+    val productColors = remember(products) {
+        listOf(
+            Color(0xFF6366F1), // Indigo
+            Color(0xFFEC4899), // Pink
+            Color(0xFF10B981), // Emerald
+            Color(0xFFF59E0B), // Amber
+            Color(0xFF3B82F6), // Blue
+            Color(0xFF8B5CF6)  // Violet
+        )
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(20.dp)
+            ),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.PieChart,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Value Distribution",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PieChart(
+                    percentages = percentages,
+                    colors = productColors.take(percentages.size),
+                    modifier = Modifier.size(160.dp)
+                )
+                Spacer(Modifier.width(24.dp))
+                ChartLegend(data, productColors.take(percentages.size))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PieChart(
+    percentages: List<Float>,
+    colors: List<Color>,
+    modifier: Modifier
+) {
+    var played by remember { mutableStateOf(false) }
+    val sweep by animateFloatAsState(
+        targetValue = if (played) 360f else 0f,
+        animationSpec = tween(1000, easing = FastOutSlowInEasing),
+        label = "pieAnim"
+    )
+
+    LaunchedEffect(Unit) { played = true }
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            var start = -90f
+            percentages.forEachIndexed { i, p ->
+                val angle = p * sweep
+                drawArc(
+                    color = colors[i],
+                    startAngle = start,
+                    sweepAngle = angle,
+                    useCenter = false,
+                    style = Stroke(40f, cap = StrokeCap.Round)
+                )
+                start += angle
+            }
+        }
+
+        // Center text
+        Text(
+            text = "Top ${percentages.size}",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ChartLegend(
+    data: List<Pair<String, Double>>,
+    colors: List<Color>
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        data.forEachIndexed { i, item ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(colors[i])
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        item.first,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        maxLines = 1
+                    )
+                    Text(
+                        formatCurrency(item.second),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "${"%.1f".format(item.second / data.sumOf { it.second } * 100)}%",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopProductsCard(products: List<Product>) {
+    val topProducts = remember(products) {
+        products.sortedByDescending { it.price * it.quantity }.take(5)
+    }
+
+    val productColors = remember {
+        listOf(
+            Color(0xFF6366F1), // Indigo
+            Color(0xFFEC4899), // Pink
+            Color(0xFF10B981), // Emerald
+            Color(0xFFF59E0B), // Amber
+            Color(0xFF8B5CF6)  // Violet
+        )
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(20.dp)
+            ),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.Star,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Top Products",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                topProducts.forEachIndexed { index, product ->
+                    ProductItem(
+                        product = product,
+                        rank = index + 1,
+                        color = productColors.getOrElse(index) { productColors.first() }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProductItem(
+    product: Product,
+    rank: Int,
+    color: Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        // Rank badge
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                "#$rank",
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                color = color
+            )
+        }
+        Spacer(Modifier.width(16.dp))
+
+        // Product info
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(
+                product.name,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                maxLines = 1
+            )
+            Text(
+                "${product.quantity} units × ${formatCurrency(product.price)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(Modifier.width(8.dp))
+
+        // Total value
+        Text(
+            formatCurrency(product.price * product.quantity),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.primary
+        )
     }
 }
 
 private fun formatCurrency(value: Double): String {
-    return NumberFormat.getCurrencyInstance(Locale("fr", "TN")).format(value)
+    return NumberFormat.getCurrencyInstance(Locale.US).format(value).replace("$", "TND ")
 }
 
 private fun exportToCSV(context: Context, products: List<Product>) {
-    val fileName = "products.csv"
-    val file = File(context.cacheDir, fileName)
     try {
+        val file = File(context.cacheDir, "products_${System.currentTimeMillis()}.csv")
         FileWriter(file).use { writer ->
-            writer.append("ID,Name,Quantity,Price\n")
-            products.forEach { product ->
-                val escapedName = product.name.replace("\"", "\"\"")
-                writer.append("${product.id},\"$escapedName\",${product.quantity},${product.price}\n")
+            writer.append("ID,Name,Quantity,Price,Total Value\n")
+            products.forEach {
+                writer.append("${it.id},\"${it.name}\",${it.quantity},${it.price},${it.price * it.quantity}\n")
             }
         }
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.provider",
+            file
+        )
+
+        val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/csv"
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(shareIntent, "Share CSV file"))
+
+        context.startActivity(
+            Intent.createChooser(intent, "Share Inventory CSV")
+        )
     } catch (e: Exception) {
-        Toast.makeText(context, "Error exporting to CSV: ${e.message}", Toast.LENGTH_LONG).show()
-        e.printStackTrace()
+        Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
     }
 }
-
