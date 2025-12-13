@@ -6,16 +6,33 @@ import com.example.smartshop.data.Product
 import com.example.smartshop.data.ProductRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class ProductViewModel(private val repository: ProductRepository) : ViewModel() {
 
     private val _products = MutableStateFlow<List<Product>>(emptyList())
     val products: StateFlow<List<Product>> = _products
+    val totalProducts = products.map { list ->
+        list.size
+    }
+
+    val totalStockValue = products.map { list ->
+        list.sumOf { it.price * it.quantity }
+    }
+
 
     init {
         loadProducts()
+
+        repository.listenToFirestoreUpdates { cloudProducts ->
+            viewModelScope.launch {
+                repository.clearLocalAndReplaceWith(cloudProducts)
+                loadProducts()
+            }
+        }
     }
+
 
     private fun loadProducts() {
         viewModelScope.launch {
