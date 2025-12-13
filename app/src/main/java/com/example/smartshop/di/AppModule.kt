@@ -23,7 +23,7 @@ object AppModule {
             context,
             AppDatabase::class.java,
             "smartshop.db"
-        ).build()
+        ).fallbackToDestructiveMigration().build()
     }
 
     @Provides
@@ -34,7 +34,7 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideProductRepository(productDao: ProductDao): ProductRepository {
-        return ProductRepository(productDao)
+    fun provideProductRepository(productDao: ProductDao, @ApplicationContext context: Context): ProductRepository {
+        return ProductRepository(productDao, context)
     }
 }

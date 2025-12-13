@@ -1,10 +1,14 @@
 package com.example.smartshop.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,12 +25,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import com.example.smartshop.ui.viewmodel.ProductViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -39,11 +45,19 @@ fun AddProductScreen(
     var quantity by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("") }
+    var imageUri by remember { mutableStateOf<Uri?>(null) }
     var errors by remember { mutableStateOf(mapOf<String, String>()) }
     var isLoading by remember { mutableStateOf(false) }
     var isCategoryExpanded by remember { mutableStateOf(false) }
 
     val categories = listOf("Electronics", "Clothing", "Food", "Books", "Home", "Other")
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+        onResult = { uri: Uri? ->
+            imageUri = uri
+        }
+    )
 
     Scaffold(
         topBar = {
@@ -157,6 +171,40 @@ fun AddProductScreen(
                     modifier = Modifier.padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
+
+                    // Image Picker
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .size(120.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { imagePickerLauncher.launch("image/*") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (imageUri == null) {
+                                Icon(
+                                    Icons.Default.AddAPhoto,
+                                    contentDescription = "Add Photo",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(48.dp)
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = imageUri,
+                                    contentDescription = "Selected Image",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "Tap to select an image",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
                     // Product Name
                     Column {
@@ -383,7 +431,7 @@ fun AddProductScreen(
 
                     // Preview Card
                     AnimatedVisibility(
-                        visible = name.isNotBlank() || quantity.isNotBlank() || price.isNotBlank(),
+                        visible = name.isNotBlank() || quantity.isNotBlank() || price.isNotBlank() || imageUri != null,
                         enter = fadeIn(animationSpec = tween(300)),
                         exit = fadeOut(animationSpec = tween(300))
                     ) {
@@ -420,12 +468,21 @@ fun AddProductScreen(
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            Icons.Default.ShoppingBag,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
-                                        )
+                                        if (imageUri == null) {
+                                            Icon(
+                                                Icons.Default.ShoppingBag,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                        } else {
+                                            AsyncImage(
+                                                model = imageUri,
+                                                contentDescription = null,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        }
                                     }
                                     Spacer(modifier = Modifier.width(16.dp))
                                     Column {
@@ -485,12 +542,13 @@ fun AddProductScreen(
                         if (category.isBlank()) newErrors["category"] = "Please select a category"
                         if (q == null || q < 0) newErrors["quantity"] = "Enter a valid quantity"
                         if (p == null || p <= 0) newErrors["price"] = "Price must be greater than 0"
+                        if (imageUri == null) newErrors["image"] = "Please select an image"
 
                         errors = newErrors
 
                         if (newErrors.isEmpty()) {
                             isLoading = true
-                            viewModel.addProduct(name, q!!, p!!)
+                            viewModel.addProduct(name, q!!, p!!, imageUri!!)
                             navController.popBackStack()
                         }
                     },

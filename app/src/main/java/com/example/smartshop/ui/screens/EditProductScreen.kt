@@ -1,10 +1,14 @@
 package com.example.smartshop.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,11 +26,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import com.example.smartshop.data.Product
 import com.example.smartshop.ui.viewmodel.ProductViewModel
 import java.text.NumberFormat
@@ -52,10 +58,17 @@ fun EditProductScreen(
     var name by remember { mutableStateOf(product.name) }
     var quantity by remember { mutableStateOf(product.quantity.toString()) }
     var price by remember { mutableStateOf(String.format(Locale.US, "%.2f", product.price)) }
+    var imageUri by remember { mutableStateOf<Uri?>(null) }
     var errors by remember { mutableStateOf(mapOf<String, String>()) }
     var isSaving by remember { mutableStateOf(false) }
 
-    val productColor = remember { getProductColor(product.name) }
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+        onResult = { uri: Uri? ->
+            imageUri = uri
+        }
+    )
+
     val originalTotal = remember { product.price * product.quantity }
     val newTotal by remember(price, quantity) {
         derivedStateOf {
@@ -108,7 +121,7 @@ fun EditProductScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
-                    .shadow(8.dp, shape = RoundedCornerShape(20.dp), spotColor = productColor.copy(alpha = 0.3f)),
+                    .shadow(8.dp, shape = RoundedCornerShape(20.dp)),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
@@ -118,14 +131,18 @@ fun EditProductScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(80.dp)
+                            .size(120.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                brush = Brush.linearGradient(listOf(productColor, productColor.copy(alpha = 0.7f)))
-                            ),
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { imagePickerLauncher.launch("image/*") },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+                        AsyncImage(
+                            model = imageUri ?: product.imageUrl,
+                            contentDescription = "Product Image",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(product.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
@@ -331,7 +348,8 @@ fun EditProductScreen(
 
                         if (newErrors.isEmpty()) {
                             isSaving = true
-                            viewModel.updateProduct(Product(product.id, name, q!!, p!!))
+                            val updatedProduct = product.copy(name = name, quantity = q!!, price = p!!)
+                            viewModel.updateProduct(updatedProduct, imageUri)
                             navController.popBackStack()
                         }
                     },
@@ -373,11 +391,16 @@ fun EditProductScreen(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(productColor.copy(alpha = 0.1f))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .padding(8.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.ShoppingBag, contentDescription = null, tint = productColor)
+                                AsyncImage(
+                                    model = product.imageUrl,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
@@ -403,16 +426,6 @@ fun EditProductScreen(
             dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } }
         )
     }
-}
-
-// Helper functions
-private fun getProductColor(productName: String): Color {
-    val colors = listOf(
-        Color(0xFF6366F1), Color(0xFFEC4899), Color(0xFF10B981),
-        Color(0xFFF59E0B), Color(0xFF3B82F6), Color(0xFF8B5CF6)
-    )
-    val index = productName.hashCode().absoluteValue % colors.size
-    return colors[index]
 }
 
 private fun formatCurrency(value: Double): String {

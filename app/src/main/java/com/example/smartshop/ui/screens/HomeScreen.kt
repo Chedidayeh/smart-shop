@@ -18,17 +18,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import com.example.smartshop.data.Product
 import com.example.smartshop.navigation.Routes
 import com.example.smartshop.ui.viewmodel.ProductViewModel
 import java.text.NumberFormat
 import java.util.*
-import kotlin.math.absoluteValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -293,7 +294,6 @@ private fun ProductItem(
     onDelete: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val productColor = getProductColor(product.name)
 
     Card(
         modifier = Modifier
@@ -311,22 +311,16 @@ private fun ProductItem(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Product color indicator
-            Box(
+            // Product image
+            AsyncImage(
+                model = product.imageUrl,
+                contentDescription = "Product Image",
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(productColor.copy(alpha = 0.1f))
-                    .padding(10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.ShoppingBag,
-                    contentDescription = "Product",
-                    tint = productColor,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentScale = ContentScale.Crop
+            )
 
             Spacer(modifier = Modifier.width(16.dp))
 
@@ -456,20 +450,6 @@ private fun EmptyState(
             modifier = Modifier.padding(horizontal = 40.dp)
         )
     }
-}
-
-// Helper function to assign colors based on product name
-private fun getProductColor(productName: String): Color {
-    val colors = listOf(
-        Color(0xFF6366F1), // Indigo
-        Color(0xFFEC4899), // Pink
-        Color(0xFF10B981), // Emerald
-        Color(0xFFF59E0B), // Amber
-        Color(0xFF3B82F6), // Blue
-        Color(0xFF8B5CF6)  // Violet
-    )
-    val index = productName.hashCode().absoluteValue % colors.size
-    return colors[index]
 }
 
 private fun formatCurrency(value: Double): String {

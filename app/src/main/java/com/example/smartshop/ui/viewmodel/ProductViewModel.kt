@@ -1,5 +1,6 @@
 package com.example.smartshop.ui.viewmodel
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.smartshop.data.Product
@@ -45,18 +46,16 @@ class ProductViewModel @Inject constructor(private val repository: ProductReposi
         }
     }
 
-    fun addProduct(name: String, quantity: Int, price: Double) {
+    fun addProduct(name: String, quantity: Int, price: Double, imageUri: Uri) {
         viewModelScope.launch {
-            repository.addProduct(
-                Product(name = name, quantity = quantity, price = price)
-            )
+            repository.addProduct(name, quantity, price, imageUri)
             loadProducts()
         }
     }
 
-    fun updateProduct(product: Product) {
+    fun updateProduct(product: Product, newImageUri: Uri?) {
         viewModelScope.launch {
-            repository.updateProduct(product)
+            repository.updateProduct(product, newImageUri)
             loadProducts()
         }
     }

@@ -87,6 +87,9 @@ dependencies {
     implementation("com.google.firebase:firebase-auth-ktx")
     implementation("com.google.firebase:firebase-firestore-ktx")
 
+    // Coil
+    implementation("io.coil-kt:coil-compose:2.6.0")
+
     // ✅ Tests
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
