@@ -1,6 +1,7 @@
 package com.example.smartshop.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.NavHostController
@@ -9,7 +10,6 @@ import com.example.smartshop.ui.screens.EditProductScreen
 
 import com.example.smartshop.ui.screens.LoginScreen
 import com.example.smartshop.ui.screens.HomeScreen
-import com.example.smartshop.ui.screens.ProductListScreen
 import com.example.smartshop.ui.screens.StatisticsScreen
 import com.example.smartshop.ui.viewmodel.ProductViewModel
 
@@ -17,7 +17,7 @@ import com.example.smartshop.ui.viewmodel.ProductViewModel
 @Composable
 fun AppNavGraph(
     navController: NavHostController,
-    productViewModel: ProductViewModel
+    productViewModel: ProductViewModel = hiltViewModel()
 ) {
     NavHost(
         navController = navController,
@@ -29,11 +29,7 @@ fun AppNavGraph(
         }
 
         composable(Routes.Home.route) {
-            HomeScreen(navController)
-        }
-
-        composable(Routes.ProductList.route) {
-            ProductListScreen(navController, productViewModel)
+            HomeScreen(navController, productViewModel)
         }
 
         composable(Routes.AddProduct.route) {

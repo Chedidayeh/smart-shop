@@ -1,8 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-
-    id("com.google.gms.google-services")
+    alias(libs.plugins.hilt.android.plugin)
+    alias(libs.plugins.google.services)
     id("com.google.devtools.ksp")
 }
 
@@ -31,12 +31,12 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     kotlinOptions {
-        jvmTarget = "11"
+        jvmTarget = "17"
     }
 
     buildFeatures {
@@ -75,6 +75,11 @@ dependencies {
 
     // ✅ Lifecycle ViewModel (fixes viewModelScope)
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
+
+    // ✅ Dagger Hilt
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.navigation.compose)
 
     // ✅ Firebase
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))

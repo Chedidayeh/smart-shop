@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "products")
 data class Product(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val name: String,
-    val quantity: Int,
-    val price: Double
+    val name: String = "",
+    val quantity: Int = 0,
+    val price: Double = 0.0
 )
