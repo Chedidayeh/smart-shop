@@ -4,6 +4,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.ktx.userProfileChangeRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,9 +23,10 @@ data class LoginState(
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
-    private val auth: FirebaseAuth
+    private val auth: FirebaseAuth,
 ) : ViewModel() {
 
+    val name = mutableStateOf("")
     val email = mutableStateOf("")
     val password = mutableStateOf("")
 
@@ -39,6 +42,40 @@ class AuthViewModel @Inject constructor(
             _loginState.value = LoginState(isLoading = true)
             try {
                 auth.signInWithEmailAndPassword(email.value, password.value).await()
+                _loginState.value = LoginState(isSuccess = true)
+            } catch (e: Exception) {
+                _loginState.value = LoginState(error = e.message)
+            }
+        }
+    }
+
+    fun register() {
+        viewModelScope.launch {
+            if (name.value.isBlank() || email.value.isBlank() || password.value.isBlank()) {
+                _loginState.value = LoginState(error = "All fields are required.")
+                return@launch
+            }
+            _loginState.value = LoginState(isLoading = true)
+            try {
+                val result = auth.createUserWithEmailAndPassword(email.value, password.value).await()
+                val user = result.user
+                val profileUpdates = userProfileChangeRequest {
+                    displayName = name.value
+                }
+                user?.updateProfile(profileUpdates)?.await()
+                _loginState.value = LoginState(isSuccess = true)
+            } catch (e: Exception) {
+                _loginState.value = LoginState(error = e.message)
+            }
+        }
+    }
+
+    fun signInWithGoogleToken(idToken: String) {
+        viewModelScope.launch {
+            _loginState.value = LoginState(isLoading = true)
+            try {
+                val credential = GoogleAuthProvider.getCredential(idToken, null)
+                auth.signInWithCredential(credential).await()
                 _loginState.value = LoginState(isSuccess = true)
             } catch (e: Exception) {
                 _loginState.value = LoginState(error = e.message)

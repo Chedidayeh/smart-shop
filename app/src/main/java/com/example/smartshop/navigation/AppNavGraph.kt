@@ -10,6 +10,7 @@ import com.example.smartshop.ui.screens.AddProductScreen
 import com.example.smartshop.ui.screens.EditProductScreen
 import com.example.smartshop.ui.screens.LoginScreen
 import com.example.smartshop.ui.screens.MainScreen
+import com.example.smartshop.ui.screens.RegisterScreen
 import com.example.smartshop.ui.viewmodel.ProductViewModel
 
 @Composable
@@ -20,6 +21,9 @@ fun AppNavGraph(navController: NavHostController, productViewModel: ProductViewM
     ) {
         composable(Routes.Login.route) {
             LoginScreen(navController)
+        }
+        composable(Routes.Register.route) {
+            RegisterScreen(navController)
         }
         composable(Routes.Main.route) {
             MainScreen(mainNavController = navController, productViewModel = productViewModel)
